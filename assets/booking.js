@@ -45,6 +45,18 @@
    * country code into the number field as well — never to reject a number. */
   var NATIONAL_DIGITS = { "91": [10], "63": [10] };
 
+  /* GST on hotel rooms, one national rule, from 22 September 2025: 5% without
+   * input credit when a room is charged at 7,500 a night or less, 18% above.
+   * It was 12% and 18% before. Source: GST Council FAQ of September 2025, Q71,
+   * https://gstcouncil.gov.in/sites/default/files/2025-09/faq.pdf
+   * Checked 22 December 2026. The form offers the last two as editable values
+   * and never fills in the first: an unregistered owner charges no GST. */
+  var ROOM_GST = {
+    low: 5, high: 18, limit: 7500,
+    rule: "GST on hotel rooms is one national rule, the same in every state: 5% when a room is charged at " +
+      "\u20b97,500 a night or less, 18% above that, since 22 September 2025 (it was 12% and 18%)."
+  };
+
   /* ================================================================== *
    * THE ENGINE — emitted verbatim into every generated page.
    * ================================================================== */
@@ -265,22 +277,57 @@
 
     var subtotal = round2(roomTotal + extraAdultTotal + childTotal);
 
-    /* tax, at whatever rate the owner entered — there is no built-in rate */
+    /* tax, at the rate the owner entered. With a second rate and a limit, each
+     * night takes its rate from what the room is charged at that night, extra
+     * people included and tax excluded, never from the average of the stay. */
     var taxPct = nonNeg(q.taxPct);
+    var taxHighPct = nonNeg(q.taxHighPct);
+    var taxLimit = nonNeg(q.taxLimit);
+    var twoRates = taxPct > 0 && taxHighPct > 0 && taxLimit > 0;
+    var peopleANight = extraAdults * extraAdultRate + payingChildren * childRate;
+    var highBase = 0, highNights = 0, priceGap = false;
     var taxIncluded = !!q.taxIncluded;
     var taxLabel = q.taxLabel ? String(q.taxLabel) : "Tax";
-    var taxAmount, netOfTax, grandTotal;
+    for (var t = 0; twoRates && t < nightLines.length; t++) {
+      var charged = round2(nightLines[t].rate + peopleANight);
+      if (round2(taxIncluded ? charged * 100 / (100 + taxPct) : charged) <= taxLimit) { continue; }
+      highNights += 1;
+      highBase = round2(highBase + charged);
+      /* a tax-inclusive price that is over the limit at the low rate and under it at the high one */
+      if (taxIncluded && round2(charged * 100 / (100 + taxHighPct)) <= taxLimit) { priceGap = true; }
+    }
+    var taxLines = [];
+    function taxLine(pct, base, atNights) {
+      taxLines.push({ pct: pct, base: base, nights: atNights,
+        amount: round2(taxIncluded ? base * pct / (100 + pct) : base * pct / 100) });
+    }
+    if (taxPct > 0 && (highNights === 0 || highNights < nights)) {
+      taxLine(taxPct, round2(subtotal - highBase), nights - highNights);
+    }
+    if (highNights > 0) { taxLine(taxHighPct, highBase, highNights); }
+
+    var taxAmount = 0, netOfTax, grandTotal;
+    for (var tl = 0; tl < taxLines.length; tl++) { taxAmount = round2(taxAmount + taxLines[tl].amount); }
     if (taxIncluded) {
       grandTotal = subtotal;
-      taxAmount = taxPct > 0 ? round2(subtotal * taxPct / (100 + taxPct)) : 0;
       netOfTax = round2(subtotal - taxAmount);
     } else {
-      taxAmount = round2(subtotal * taxPct / 100);
       netOfTax = subtotal;
       grandTotal = round2(subtotal + taxAmount);
     }
+
+    var inPesos = q.currency === "PHP";
     if (taxPct <= 0) {
-      warn("tax_not_set", "No tax rate is set. Accommodation tax differs by state in India and by city or municipality in the Philippines, so enter your own rate if one applies to you.");
+      warn("tax_not_set", "No tax rate is set. " + (inPesos
+        ? "Rooms carry 12% VAT if you are VAT-registered or sell more than \u20b13,000,000 a year. Otherwise you pay 3% percentage tax, unless you chose the 8% income tax. Local business tax is separate."
+        : ROOM_GST.rule + " Leave it at zero only if you are not registered for GST."));
+    } else if (!inPesos && (taxPct !== ROOM_GST.low || taxHighPct !== ROOM_GST.high || taxLimit !== ROOM_GST.limit)) {
+      warn("gst_rate_differs", ROOM_GST.rule + " The rates you entered are different.");
+    }
+    if (priceGap) {
+      warn("gst_price_gap", "A tax-included price between " + money(taxLimit * (100 + taxPct) / 100, q.currency) +
+        " and " + money(taxLimit * (100 + taxHighPct) / 100, q.currency) + " a night fits neither rate: it is over the limit at " +
+        taxPct + "% and under it at " + taxHighPct + "%. " + taxHighPct + "% is used here. Move the price out of that range.");
     }
 
     /* deposit */
@@ -354,6 +401,7 @@
 
       taxLabel: taxLabel,
       taxPct: taxPct,
+      taxLines: taxLines,
       taxIncluded: taxIncluded,
       taxAmount: taxAmount,
       netOfTax: netOfTax,
@@ -424,9 +472,9 @@
     if (q.childTotal > 0) {
       L.push("Children (" + q.payingChildren + "): " + money(q.childTotal, cur));
     }
-    if (q.taxPct > 0) {
-      L.push(q.taxLabel + " " + q.taxPct + "%" + (q.taxIncluded ? " (included)" : "") +
-        ": " + money(q.taxAmount, cur));
+    for (var t = 0; t < q.taxLines.length; t++) {
+      L.push(q.taxLabel + " " + q.taxLines[t].pct + "%" + (q.taxIncluded ? " (included)" : "") +
+        ": " + money(q.taxLines[t].amount, cur));
     }
     L.push("Total: " + money(q.grandTotal, cur));
     if (q.depositPct > 0) {
@@ -636,6 +684,8 @@
         childFreeUnder: data.childFreeUnder,
         taxLabel: data.taxLabel,
         taxPct: data.taxPct,
+        taxHighPct: data.taxHighPct,
+        taxLimit: data.taxLimit,
         taxIncluded: data.taxIncluded,
         depositPct: data.depositPct,
         minNights: data.minNights
@@ -689,9 +739,9 @@
             row("Children (" + q.payingChildren + " \u00d7 " + q.nights + " nights)",
               money(q.childTotal, data.currency));
           }
-          if (q.taxPct > 0) {
-            row(data.taxLabel + " " + q.taxPct + "%" + (q.taxIncluded ? ", included above" : ""),
-              money(q.taxAmount, data.currency));
+          for (var t = 0; t < q.taxLines.length; t++) {
+            row(data.taxLabel + " " + q.taxLines[t].pct + "%" + (q.taxIncluded ? ", included above" : ""),
+              money(q.taxLines[t].amount, data.currency));
           }
           row("Total", money(q.grandTotal, data.currency), "bp-tr-total");
           if (q.depositPct > 0) {
@@ -756,12 +806,12 @@
 
   var ENGINE_CONSTANTS = {
     MONTHS: MONTHS, WEEKDAYS: WEEKDAYS,
-    CURRENCIES: CURRENCIES, NATIONAL_DIGITS: NATIONAL_DIGITS
+    CURRENCIES: CURRENCIES, NATIONAL_DIGITS: NATIONAL_DIGITS, ROOM_GST: ROOM_GST
   };
 
   function engineSource(withBoot) {
     var out = [];
-    var keys = ["MONTHS", "WEEKDAYS", "CURRENCIES", "NATIONAL_DIGITS"];
+    var keys = ["MONTHS", "WEEKDAYS", "CURRENCIES", "NATIONAL_DIGITS", "ROOM_GST"];
     for (var k = 0; k < keys.length; k++) {
       out.push("var " + keys[k] + " = " + JSON.stringify(ENGINE_CONSTANTS[keys[k]]) + ";");
     }
@@ -990,6 +1040,8 @@
    * policies. Nothing about any guest, because the page never stores one. */
   function pageData(cfg) {
     var c = cfg || {};
+    /* the two-rate rule is Indian GST; there is no room slab in the Philippines */
+    var twoRates = c.currency !== "PHP" && nonNeg(c.taxHighPct) > 0 && nonNeg(c.taxLimit) > 0;
     return {
       property: String(c.property || "").trim(),
       currency: CURRENCIES[c.currency] ? c.currency : "INR",
@@ -1001,10 +1053,19 @@
       childFreeUnder: nonNeg(c.childFreeUnder),
       taxLabel: String(c.taxLabel || "Tax").trim() || "Tax",
       taxPct: nonNeg(c.taxPct),
+      taxHighPct: twoRates ? nonNeg(c.taxHighPct) : 0,
+      taxLimit: twoRates ? nonNeg(c.taxLimit) : 0,
       taxIncluded: !!c.taxIncluded,
       depositPct: Math.min(100, nonNeg(c.depositPct)),
       minNights: Math.max(0, Math.floor(nonNeg(c.minNights)))
     };
+  }
+
+  /* "5%", or "5% up to ₹7,500 a night, 18% above that" */
+  function taxRateText(data) {
+    return data.taxPct + "%" + (data.taxHighPct > 0
+      ? " up to " + money(data.taxLimit, data.currency) + " a night, " + data.taxHighPct + "% above that"
+      : "");
   }
 
   var ACCENT_HEX = {
@@ -1164,13 +1225,13 @@
     p("  <h2>Rooms and rates</h2>");
     p("  <p class=\"bp-sub\">Rate a night" + (data.taxPct > 0
       ? (data.taxIncluded
-          ? ", " + escapeHtml(data.taxLabel) + " at " + data.taxPct + "% included"
-          : ", before " + escapeHtml(data.taxLabel) + " at " + data.taxPct + "%")
+          ? ", " + escapeHtml(data.taxLabel) + " included at " + escapeHtml(taxRateText(data))
+          : ", before " + escapeHtml(data.taxLabel) + " at " + escapeHtml(taxRateText(data)))
       : "") + ".</p>");
     if (!data.rooms.length) {
       p("  <p class=\"bp-warn\">No rooms have been added to this page yet.</p>");
     } else {
-      p("  <div class=\"bp-scroll\">");
+      p("  <div class=\"bp-scroll\" tabindex=\"0\">");
       p("  <table class=\"bp-table\">");
       p("    <thead><tr><th>Room</th><th>Sleeps</th><th class=\"bp-num\">A night</th>" +
         "<th class=\"bp-num\">Extra adult</th><th class=\"bp-num\">Child</th></tr></thead>");
@@ -1200,7 +1261,7 @@
       p("<section class=\"bp-card\">");
       p("  <h2>Season rates</h2>");
       p("  <p class=\"bp-sub\">Each night is charged at the rate for that night, so a stay that crosses a season is split.</p>");
-      p("  <div class=\"bp-scroll\">");
+      p("  <div class=\"bp-scroll\" tabindex=\"0\">");
       p("  <table class=\"bp-table\">");
       p("    <thead><tr><th>Season</th><th>Nights covered</th><th class=\"bp-num\">Rate</th></tr></thead>");
       p("    <tbody>");
@@ -1233,7 +1294,7 @@
       ? ("Under " + data.childFreeUnder + " stay free. Older children are charged the child rate for the room, and every child counts towards how many the room sleeps.")
       : "Children are charged the child rate for the room, and count towards how many the room sleeps.");
     if (data.taxPct > 0) {
-      dl(data.taxLabel, data.taxPct + "%" + (data.taxIncluded
+      dl(data.taxLabel, taxRateText(data) + (data.taxIncluded
         ? ", already included in the rates above"
         : ", added to the rates above"));
     }
@@ -1282,7 +1343,7 @@
 
   var BookingPage = {
     MONTHS: MONTHS, WEEKDAYS: WEEKDAYS,
-    CURRENCIES: CURRENCIES, NATIONAL_DIGITS: NATIONAL_DIGITS,
+    CURRENCIES: CURRENCIES, NATIONAL_DIGITS: NATIONAL_DIGITS, ROOM_GST: ROOM_GST,
     ACCENTS: ["rose", "teal", "indigo", "ochre", "forest", "slate"],
     PAGE_CSS: PAGE_CSS,
 

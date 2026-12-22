@@ -48,6 +48,7 @@
       "s2-name": "Monsoon", "s2-from": y + "-06-15", "s2-to": y + "-09-15", "s2-uplift": "-20",
       "s3-name": "", "s3-from": "", "s3-to": "", "s3-uplift": "",
       "p-tax-label": "GST", "p-tax-pct": "",
+      "p-tax-high": B.ROOM_GST.high, "p-tax-limit": B.ROOM_GST.limit,
       "p-childfree": "5", "p-minnights": "2", "p-deposit": "30",
       "p-checkin": "1 pm", "p-checkout": "11 am",
       "p-cancel": "Free cancellation up to 7 days before arrival; the deposit is kept after that.",
@@ -101,7 +102,8 @@
       payLabel: val("c-pay-label"), payHandle: val("c-pay-handle"),
       rooms: rooms, seasons: seasons,
       childFreeUnder: val("p-childfree"),
-      taxLabel: val("p-tax-label"), taxPct: val("p-tax-pct"), taxIncluded: taxIncluded,
+      taxLabel: val("p-tax-label"), taxPct: val("p-tax-pct"),
+      taxHighPct: val("p-tax-high"), taxLimit: val("p-tax-limit"), taxIncluded: taxIncluded,
       depositPct: val("p-deposit"), minNights: val("p-minnights"),
       checkinTime: val("p-checkin"), checkoutTime: val("p-checkout"),
       cancellation: val("p-cancel"), notes: val("p-notes"),
@@ -196,10 +198,12 @@
         addRow(rows, q.taxIncluded ? "Subtotal, tax included" : "Subtotal",
           B.money(q.subtotal, data.currency), "sub");
       }
-      if (q.taxPct > 0) {
-        addRow(rows, q.taxLabel + " at " + q.taxPct + "%" +
+      for (var t = 0; t < q.taxLines.length; t++) {
+        var tl = q.taxLines[t];
+        addRow(rows, q.taxLabel + " at " + tl.pct + "%" +
+          (q.taxLines.length > 1 ? " on " + tl.nights + " " + (tl.nights === 1 ? "night" : "nights") : "") +
           (q.taxIncluded ? ", already inside the rates" : ", added"),
-          B.money(q.taxAmount, data.currency));
+          B.money(tl.amount, data.currency));
       }
       addRow(rows, "Total the guest pays", B.money(q.grandTotal, data.currency), "total");
       if (q.depositPct > 0) {
@@ -296,7 +300,8 @@
       adults: val("q-adults"), ages: val("q-ages"),
       room: room, seasons: data.seasons,
       childFreeUnder: data.childFreeUnder,
-      taxLabel: data.taxLabel, taxPct: data.taxPct, taxIncluded: data.taxIncluded,
+      taxLabel: data.taxLabel, taxPct: data.taxPct,
+      taxHighPct: data.taxHighPct, taxLimit: data.taxLimit, taxIncluded: data.taxIncluded,
       depositPct: data.depositPct, minNights: data.minNights
     });
 
@@ -328,6 +333,9 @@
     for (var j = 0; j < segs.length; j++) {
       segs[j].setAttribute("aria-pressed", segs[j].getAttribute("data-cur") === currency ? "true" : "false");
     }
+    byId("tax-two-rates").hidden = currency !== "INR";
+    byId("tax-rule-in").hidden = currency !== "INR";
+    byId("tax-rule-ph").hidden = currency !== "PHP";
     if (moveDefaults) {
       var other = currency === "INR" ? "PHP" : "INR";
       if (val("c-cc") === BY_CURRENCY[other].cc || val("c-cc") === "") {
@@ -479,6 +487,7 @@
     if (cp) { cp.addEventListener("click", copyHtml); }
   }
 
+  text("tax-rule-text", B.ROOM_GST.rule);
   loadDefaults();
   wire();
   compute();

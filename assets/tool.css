@@ -53,3 +53,5 @@ pre.sourcebox { max-height: 340px; overflow: auto; font-size: .74rem; }
 .pagebox { border: 1px solid var(--line-2); border-radius: var(--radius); overflow-x: auto; margin-top: 14px; }
 .pagebox > .bp { padding: 0 0 8px; }
 .previewhead { display: flex; gap: 12px; flex-wrap: wrap; align-items: baseline; justify-content: space-between; }
+/* a grid row would otherwise ignore the hidden attribute */
+.row2[hidden] { display: none; }

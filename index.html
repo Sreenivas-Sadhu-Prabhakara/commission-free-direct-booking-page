@@ -332,8 +332,18 @@
               <div class="inp"><input type="text" id="p-tax-label" autocomplete="off"></div>
             </div>
             <div class="field">
-              <label for="p-tax-pct">Rate <span class="hint">your own rate</span></label>
+              <label for="p-tax-pct">Rate <span class="hint">blank if you charge none</span></label>
               <div class="inp has-suf"><input type="number" id="p-tax-pct" min="0" step="any" inputmode="decimal"><span class="suf">%</span></div>
+            </div>
+          </div>
+          <div class="row2" id="tax-two-rates">
+            <div class="field">
+              <label for="p-tax-limit">That rate applies up to <span class="hint">a room a night</span></label>
+              <div class="inp has-pre"><span class="pre cur">₹</span><input type="number" id="p-tax-limit" min="0" step="any" inputmode="decimal"></div>
+            </div>
+            <div class="field">
+              <label for="p-tax-high">Rate above it</label>
+              <div class="inp has-suf"><input type="number" id="p-tax-high" min="0" step="any" inputmode="decimal"><span class="suf">%</span></div>
             </div>
           </div>
           <div class="field">
@@ -343,7 +353,8 @@
               <button type="button" data-tax="included" aria-pressed="false">tax included</button>
             </div>
           </div>
-          <div class="note">No tax rate is built into this tool, on purpose. Accommodation tax is set by the state in India and by the city or municipality in the Philippines, and it changes. Put in the rate that applies to you, or leave it at zero if none does.</div>
+          <div class="note" id="tax-rule-in"><span id="tax-rule-text"></span> If you are registered for GST, enter 5 as your rate. Each night is judged on its own, with extra people counted, so a season can move a room from 5% to 18%. If you are not registered, leave the rate blank. If you published a page from this tool before 22 December 2026, build it again: the old page charges one rate for every night.</div>
+          <div class="note" id="tax-rule-ph" hidden>Rooms carry 12% VAT if you are VAT-registered or sell more than ₱3,000,000 a year. Otherwise you pay 3% percentage tax, unless you chose the 8% income tax. City or municipal business tax is separate and set by your local ordinance. Enter the rate you add to a guest’s bill, or leave it blank if you add none.</div>
         </div>
 
         <div class="slot">
@@ -484,8 +495,8 @@
       <h2>How it works</h2>
       <p>The page is priced one night at a time. Each night from the arrival date to the night before departure is looked up against your seasons, and the first season that covers it sets that night&rsquo;s rate as the room&rsquo;s rate plus or minus your percentage. A stay that runs into a peak period is therefore split automatically: two nights at the standard rate and two at the peak rate, not four at whichever rate happened to apply on the day of arrival.</p>
       <p>On top of the nights come the people the rate does not cover. Adults beyond the number the rate covers are charged your extra-adult rate for every night. Children are charged your child rate for every night, except those below the free age, who are charged nothing — but every child still counts towards how many the room sleeps, because a bed is a bed. If the party is larger than the room, the page says so and refuses to build an enquiry link rather than quote an impossible booking.</p>
-      <p>Tax is applied last, at the rate you entered, and you say whether your rates already include it. If they do, the tax is worked backwards out of the total rather than added to it, so the figure a guest sees is the figure you quoted.</p>
-      <p>In short: <code>nights = checkout − checkin</code>, <code>room = Σ rate × (1 + season%)</code> for each night, <code>extras = extra adults × rate × nights + paying children × rate × nights</code>, <code>total = (room + extras) × (1 + tax%)</code> when tax is added, or <code>total = room + extras</code> with <code>tax = total × rate ÷ (100 + rate)</code> when it is already inside. The deposit is a percentage of that total.</p>
+      <p>Tax is applied last, at the rate you entered. In India there are two rates, and each night takes the one that fits what the room is charged at that night, extra people included. You say whether your rates already include it. If they do, the tax is worked backwards out of the total rather than added to it, so the figure a guest sees is the figure you quoted.</p>
+      <p>In short: <code>nights = checkout − checkin</code>, <code>room = Σ rate × (1 + season%)</code> for each night, <code>extras = extra adults × rate × nights + paying children × rate × nights</code>, <code>tax = Σ (night + that night’s extras) × that night’s rate</code> and <code>total = room + extras + tax</code> when tax is added, or <code>total = room + extras</code> with <code>tax = price × rate ÷ (100 + rate)</code> when it is already inside. The deposit is a percentage of that total.</p>
 
       <h2>Why the link matters more than the page</h2>
       <p>A booking page without a server cannot hold a reservation, and this tool does not pretend otherwise. What it can do is make the first message arrive complete. The WhatsApp link is built by percent-encoding the whole message, which is what keeps a space, an ampersand, a plus sign, a newline, an emoji or a name in Devanagari, Kannada or Tamil intact on the way. A plus sign left unencoded in a web address is read back as a space, so <code>Jo+Ann</code> becomes <code>Jo Ann</code> and <code>2+2 guests</code> becomes <code>2 2 guests</code> — the kind of fault nobody reports, because the guest simply gives up. The link is shown here in full, before you publish it, and an email version is built the same way with the line endings mail clients expect.</p>
@@ -493,7 +504,8 @@
       <details class="assumptions">
         <summary>Assumptions &amp; rates</summary>
         <ul>
-          <li><b>No tax rate is built in.</b> Accommodation tax is a state matter in India and a city or municipal matter in the Philippines, and both change. The rate and its name are yours to enter; zero means none is shown.</li>
+          <li><b>No tax is charged until you enter a rate.</b> For India the form offers the national GST line (₹7,500 a room a night) and the 18% rate above it, both of which you can change; the 5% rate is yours to enter, because an unregistered owner charges none. In the Philippines there is one rate, with no line. Rates checked on 22 December 2026; the <a href="https://github.com/sreenivas-sadhu-prabhakara/commission-free-direct-booking-page#standards-and-rules-it-follows">rules table</a> links the sources.</li>
+          <li>If your rates include GST, a price between ₹7,875 and ₹8,850 a night fits neither rate. The tool uses 18% and tells you to move the price.</li>
           <li>Nights are counted as dates, not as hours: arrival to departure, with the departure night not charged. Dates are handled as plain calendar dates throughout, so no time zone or daylight change can move a night.</li>
           <li>Each night takes the rate of the first season listed that covers it. Overlaps are reported, and the season listed first wins. A season whose dates are unusable, or that ends before it begins, is ignored.</li>
           <li>A season rate change below −100% is held at −100%, so a night can be free but never negative.</li>

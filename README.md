@@ -1,5 +1,8 @@
 # Direct booking page generator for homestays and small hotels
 
+Part of [Open MSME](https://sreenivas-sadhu-prabhakara.github.io/openmsme/), free tools for
+small businesses in India and the Philippines.
+
 A free tool that turns your rooms, rates and policies into **one standalone
 booking page** you can host anywhere for nothing — with a WhatsApp enquiry link
 that arrives already carrying the dates, the room, the guest count and the
@@ -23,7 +26,7 @@ Enter your property once:
   which children are free, the deposit that confirms a booking, cancellation
   terms, and anything else a guest should know.
 - **Tax** — its name and **your own rate**, and whether your rates already
-  include it.
+  include it. For India, also the rate above the ₹7,500-a-night GST line.
 - **How a guest reaches you** — a WhatsApp number, an email address, or both.
 
 Out comes a single HTML file. Save it, upload it, done: GitHub Pages, Netlify,
@@ -41,7 +44,9 @@ rate applied on the day of arrival.
 Then the people the rate does not cover: adults beyond the included number at
 your extra-adult rate per night, and children at your child rate per night
 except those below the free age. Then tax, at your rate, added on top or worked
-backwards out of a tax-inclusive rate. Then the deposit, as a percentage of
+backwards out of a tax-inclusive rate. In India each night is taxed at 5% or 18%
+by what the room is charged at that night, extra people included, so a ₹7,000
+room is at 5% and the same room at ₹8,400 in a +20% season is at 18%. Then the deposit, as a percentage of
 the total.
 
 It refuses to quote, and builds no enquiry link, when the departure is before
@@ -103,12 +108,23 @@ payment, so there is no regulation to comply with. What it does follow:
   for the `mailto:` version.
 - **E.164** as the shape a telephone number has to end up in: 8 to 15 digits,
   country code first.
-- **No built-in tax rate, deliberately.** Accommodation tax is set by the state
-  in India (GST on hotel accommodation, by tariff) and by the city or
-  municipality in the Philippines (local taxes under the Local Government
-  Code), and both change. The rate and its name are yours to enter. Anything
-  hardcoded here would be wrong somewhere, and would be wrong everywhere
-  eventually.
+- **No tax is charged until you enter a rate**, because an owner who is not
+  registered charges none. The rates the tool offers and checks against live in
+  one place, `ROOM_GST` in `assets/booking.js`.
+
+Tax rules, checked on 22 December 2026:
+
+| Rule | Rate and date | Source |
+|---|---|---|
+| GST on hotel rooms, India (national, not set by the state) | 5% without input credit when the room is charged at ₹7,500 a night or less, 18% above, from 22 September 2025. Before that 12% and 18% | [GST Council FAQ, Q71, September 2025](https://gstcouncil.gov.in/sites/default/files/2025-09/faq.pdf); [Notification 06/2026-CT(Rate), 27 October 2026](https://www.caalley.com/gst26/cgst-rate-notification-06.pdf) |
+| What decides the rate, India | The price charged for each room for each night, before GST, with extra-person charges, not the average of the stay | [Hospitality FAQ on the 2025 rates](https://taxguru.in/goods-and-service-tax/hospitality-sector-account-gst-2-0-practical-faqs.html) |
+| VAT on rooms, Philippines | 12% if VAT-registered or selling more than ₱3,000,000 a year (Tax Code s.108) | [RA 11976, 2024](https://lawphil.net/statutes/repacts/ra2024/ra_11976_2024.html) |
+| Percentage tax, Philippines | 3% otherwise, unless the owner chose the 8% income tax (s.116) | [RA 11534, 2021](https://lawphil.net/statutes/repacts/ra2021/ra_11534_2021.html) |
+| Local business tax, Philippines | Set by each city or municipality; not in this tool | your local ordinance |
+
+**If you published a page built before 22 December 2026**, build it again. The
+old page applies one rate to every night, so it can be wrong for a room that
+crosses ₹7,500 a night. The tool cannot reach a page you have already uploaded.
 
 ## How to run it
 
@@ -143,8 +159,9 @@ otherwise without a server would be lying to your guests.
 
 **The numbers are only as right as what you type.** Check a quote against your
 own tariff card before you publish, and confirm your tax position with your
-accountant or your local authority — the tool applies the rate you give it and
-has no opinion about whether it is the right one.
+accountant or your local authority. The tool applies the rates you give it. It
+tells you when they differ from the GST rule above, but it does not know whether
+you are registered.
 
 **Rates on a published page are a price list, not a contract**, and a guest may
 read one that is out of date. Regenerate and re-upload the file when your rates

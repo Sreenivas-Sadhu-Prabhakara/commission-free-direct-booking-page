@@ -48,6 +48,7 @@ function check(label, ok, detail) {
   if (ok) { pass++; return true; }
   fail++;
   failures.push(label + (detail ? "  — " + detail : ""));
+  if (groups.length) { groups[groups.length - 1].fails = (groups[groups.length - 1].fails || 0) + 1; }
   return false;
 }
 
@@ -218,6 +219,13 @@ function base(over) {
   return q;
 }
 
+/* Indian GST as the form sends it: 5% up to 7,500 a room a night, 18% above */
+function gst(over) {
+  var q = base({ taxPct: B.ROOM_GST.low, taxHighPct: B.ROOM_GST.high, taxLimit: B.ROOM_GST.limit });
+  for (var k in over) { q[k] = over[k]; }
+  return q;
+}
+
 var CASES = [
   {
     label: "three plain nights",
@@ -357,6 +365,44 @@ var CASES = [
     want: { ok: true, warning: "tax_not_set" }
   },
   {
+    label: "GST: a room at exactly 7,500 is at 5%",
+    input: gst({ room: { name: "R", baseRate: 7500, includedGuests: 2, maxGuests: 4 } }),
+    want: { ok: true, taxAmount: 3 * 375, grandTotal: 3 * 7875, taxRates: "5" }
+  },
+  {
+    label: "GST: a room one rupee above the line is at 18%",
+    input: gst({ room: { name: "R", baseRate: 7501, includedGuests: 2, maxGuests: 4 } }),
+    want: { ok: true, taxAmount: 22503 * 0.18, taxRates: "18" }
+  },
+  {
+    label: "GST: a season moves the same room from 5% to 18%, night by night",
+    input: gst({ checkin: "2026-12-18", checkout: "2026-12-22",
+      room: { name: "R", baseRate: 7000, includedGuests: 2, maxGuests: 4 },
+      seasons: [{ name: "Peak", from: "2026-12-20", to: "2027-01-05", upliftPct: 20 }] }),
+    want: { ok: true, subtotal: 2 * 7000 + 2 * 8400, taxAmount: 2 * 350 + 2 * 1512, taxRates: "5,18" }
+  },
+  {
+    label: "GST: extra people count towards the price of the room",
+    input: gst({ adults: 3, ages: "7", room: { name: "R", baseRate: 6500, includedGuests: 2,
+      maxGuests: 4, extraAdultRate: 700, childRate: 301 } }),
+    want: { ok: true, subtotal: 3 * 7501, taxAmount: 22503 * 0.18, taxRates: "18" }
+  },
+  {
+    label: "GST included: 7,875 is 7,500 before tax, so 5%",
+    input: gst({ taxIncluded: true, room: { name: "R", baseRate: 7875, includedGuests: 2, maxGuests: 4 } }),
+    want: { ok: true, grandTotal: 3 * 7875, taxAmount: 3 * 375, taxRates: "5" }
+  },
+  {
+    label: "GST included: a price that fits neither rate is reported and taken at 18%",
+    input: gst({ taxIncluded: true, room: { name: "R", baseRate: 8850, includedGuests: 2, maxGuests: 4 } }),
+    want: { ok: true, grandTotal: 3 * 8850, taxAmount: 3 * 1350, taxRates: "18", warning: "gst_price_gap" }
+  },
+  {
+    label: "the superseded 12% is questioned in rupees",
+    input: gst({ taxPct: 12 }),
+    want: { ok: true, warning: "gst_rate_differs" }
+  },
+  {
     label: "a stay below the minimum is a warning, not a refusal",
     input: base({ checkout: "2026-11-03", minNights: 3 }),
     want: { ok: true, nights: 1, warning: "below_min_nights" }
@@ -392,6 +438,14 @@ var CASES = [
 
 var NULLABLE_NUMBERS = [];
 
+[
+  ["GST as the law stands raises no question", gst(), []],
+  ["pesos never mention GST", base({ currency: "PHP", taxPct: 12, taxLabel: "VAT" }), []]
+].forEach(function (r) {
+  eq(r[0], B.quote(r[1]).warnings.map(function (w) { return w.code; }).join(","), r[2].join(","));
+});
+check("no warning says the state sets the tax", !/differs by state/.test(B.quote(base()).warnings[0].text));
+
 CASES.forEach(function (c) {
   var r = B.quote(c.input);
   var w = c.want;
@@ -409,6 +463,7 @@ CASES.forEach(function (c) {
         "got [" + wcodes.join(", ") + "]");
       return;
     }
+    if (k === "taxRates") { eq(c.label + " / tax rates used", r.taxLines.map(function (l) { return l.pct; }).join(","), w.taxRates); return; }
     if (k === "groupCount") { eq(c.label + " / rate groups", r.groups.length, w.groupCount); return; }
     if (k === "seasonsUsed") { eq(c.label + " / seasons used", r.seasonsUsed.length, w.seasonsUsed); return; }
     eq(c.label + " / " + k, r[k], w[k]);
@@ -430,6 +485,8 @@ CASES.forEach(function (c) {
   } else {
     check(c.label + " / inv: subtotal plus tax is the total", near(r.grandTotal, B.round2(r.subtotal + r.taxAmount)));
   }
+  check(c.label + " / inv: tax lines cover the subtotal once", !r.taxLines.length ||
+    near(r.subtotal, B.round2(r.taxLines.reduce(function (s, l) { return s + l.base; }, 0))));
   check(c.label + " / inv: deposit plus balance is the total",
     near(r.grandTotal, B.round2(r.depositAmount + r.balanceAmount)));
   check(c.label + " / inv: one line per night", r.nightLines.length === r.nights);
@@ -548,7 +605,7 @@ var AWKWARD = [
   ["tamil", "\u0ba4\u0bae\u0bbf\u0bb4\u0bcd \u0bb5\u0bbf\u0b9f\u0bc1\u0ba4\u0bbf"],
   ["quotes and apostrophes", "The \"Garden\" room, owner's choice"],
   ["angle brackets", "<script>alert(1)</script> & <b>bold</b>"],
-  ["percent sign", "100% full, 12% GST, 50%% odd"],
+  ["percent sign", "100% full, 5% GST, 50%% odd"],
   ["backslash", "C:\\rooms\\garden"],
   ["semicolon and colon", "Check-in: 1 pm; check-out: 11 am"],
   ["tab", "Room\tRate\t2800"],
@@ -711,7 +768,7 @@ var CFG = {
   currency: "INR", cc: "91", phone: "98765 43210", email: "stay@example.com",
   rooms: [GARDEN, COTTAGE, { name: "", baseRate: 999 }],
   seasons: PEAK.concat([{ name: "", from: "2026-01-01", to: "2026-01-02", upliftPct: 5 }]),
-  childFreeUnder: 5, taxLabel: "GST", taxPct: 12, taxIncluded: false,
+  childFreeUnder: 5, taxLabel: "GST", taxPct: 5, taxHighPct: 18, taxLimit: 7500, taxIncluded: false,
   depositPct: 30, minNights: 2, checkinTime: "1 pm", checkoutTime: "11 am",
   cancellation: "Free up to 7 days before arrival; the deposit is kept after that.",
   notes: "Tariff includes breakfast.", payLabel: "UPI", payHandle: "estate@bank",
@@ -851,7 +908,9 @@ check("page shows where it is", page.indexOf("Madikeri") > 0);
 check("page lists the rooms", page.indexOf("Garden room") > 0 && page.indexOf("Estate cottage") > 0);
 check("page drops a nameless room", page.indexOf("999") < 0);
 check("page lists the season", page.indexOf("Peak") > 0 && page.indexOf("+35%") > 0);
-check("page states the tax it was given", page.indexOf("GST") > 0 && page.indexOf("12%") > 0);
+check("page states the tax it was given", page.indexOf("before GST at 5% up to \u20b97,500 a night, 18% above that") > 0);
+check("pesos have no two-rate line",
+  B.pageData({ currency: "PHP", taxPct: 12, taxHighPct: 18, taxLimit: 7500 }).taxHighPct === 0);
 check("page states the deposit", page.indexOf("30%") > 0);
 check("page states the minimum stay", page.indexOf("2 nights") > 0);
 check("page states the child policy", page.indexOf("Under 5 stay free") > 0);
@@ -1121,7 +1180,12 @@ console.log("asserts:   " + (pass + fail) + "   passed: " + pass + "   failed: "
 console.log(fail === 0 ? "RESULT: PASS" : "RESULT: FAIL");
 
 if (ON_NODE) {
-  process.exit(fail === 0 ? 0 : 1);
+  /* one node:test entry per group, so `node --test` counts them */
+  groups.forEach(function (g) {
+    require("node:test").test(g.name, function () {
+      if (g.fails) { throw new Error(g.fails + " failed, listed above"); }
+    });
+  });
 } else if (typeof document !== "undefined") {
   var head = document.getElementById("summary");
   if (head) {
