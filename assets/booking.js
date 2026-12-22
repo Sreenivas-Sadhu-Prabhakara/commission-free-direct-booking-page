@@ -323,6 +323,9 @@
         : ROOM_GST.rule + " Leave it at zero only if you are not registered for GST."));
     } else if (!inPesos && (taxPct !== ROOM_GST.low || taxHighPct !== ROOM_GST.high || taxLimit !== ROOM_GST.limit)) {
       warn("gst_rate_differs", ROOM_GST.rule + " The rates you entered are different.");
+    } else if (inPesos && taxPct === 3) {
+      warn("percentage_tax_on_bill", "3% is the percentage tax on your own receipts, not VAT, but the page adds it to the guest's bill as " +
+        taxLabel + ". Leave the rate blank unless you mean to charge it.");
     }
     if (priceGap) {
       warn("gst_price_gap", "A tax-included price between " + money(taxLimit * (100 + taxPct) / 100, q.currency) +
@@ -449,6 +452,12 @@
     return bits.join(", ");
   }
 
+  /* Which nights a tax line is for, said only when the stay has two rates. */
+  function taxNights(q, i) {
+    var n = q.taxLines[i].nights;
+    return q.taxLines.length > 1 ? " on " + n + " " + (n === 1 ? "night" : "nights") : "";
+  }
+
   /* The message that lands in the owner's WhatsApp. Every line is
    * "Label: value" on purpose, so a human reads it at a glance and a
    * spreadsheet or a script can pull it apart later. */
@@ -473,7 +482,7 @@
       L.push("Children (" + q.payingChildren + "): " + money(q.childTotal, cur));
     }
     for (var t = 0; t < q.taxLines.length; t++) {
-      L.push(q.taxLabel + " " + q.taxLines[t].pct + "%" + (q.taxIncluded ? " (included)" : "") +
+      L.push(q.taxLabel + " " + q.taxLines[t].pct + "%" + taxNights(q, t) + (q.taxIncluded ? " (included)" : "") +
         ": " + money(q.taxLines[t].amount, cur));
     }
     L.push("Total: " + money(q.grandTotal, cur));
@@ -740,7 +749,7 @@
               money(q.childTotal, data.currency));
           }
           for (var t = 0; t < q.taxLines.length; t++) {
-            row(data.taxLabel + " " + q.taxLines[t].pct + "%" + (q.taxIncluded ? ", included above" : ""),
+            row(data.taxLabel + " " + q.taxLines[t].pct + "%" + taxNights(q, t) + (q.taxIncluded ? ", included above" : ""),
               money(q.taxLines[t].amount, data.currency));
           }
           row("Total", money(q.grandTotal, data.currency), "bp-tr-total");
@@ -800,7 +809,7 @@
     num, nonNeg, round2, clampPct, digitsOf,
     daysFromCivil, civilFromDays, parseISO, isoToDays, daysToISO, formatDate,
     nightsBetween, seasonForNight, parseAges,
-    quote, money, guestLabel, message, subjectLine,
+    quote, money, guestLabel, taxNights, message, subjectLine,
     waDigits, waLink, mailtoLink, telLink, enquiry
   ];
 
@@ -1061,10 +1070,10 @@
     };
   }
 
-  /* "5%", or "5% up to ₹7,500 a night, 18% above that" */
+  /* "5%", or "5% up to ₹7,500 a night with any extra people, 18% above that" */
   function taxRateText(data) {
     return data.taxPct + "%" + (data.taxHighPct > 0
-      ? " up to " + money(data.taxLimit, data.currency) + " a night, " + data.taxHighPct + "% above that"
+      ? " up to " + money(data.taxLimit, data.currency) + " a night with any extra people, " + data.taxHighPct + "% above that"
       : "");
   }
 

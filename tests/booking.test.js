@@ -440,7 +440,8 @@ var NULLABLE_NUMBERS = [];
 
 [
   ["GST as the law stands raises no question", gst(), []],
-  ["pesos never mention GST", base({ currency: "PHP", taxPct: 12, taxLabel: "VAT" }), []]
+  ["pesos never mention GST", base({ currency: "PHP", taxPct: 12, taxLabel: "VAT" }), []],
+  ["3% on a peso bill is questioned", base({ currency: "PHP", taxPct: 3, taxLabel: "VAT" }), ["percentage_tax_on_bill"]]
 ].forEach(function (r) {
   eq(r[0], B.quote(r[1]).warnings.map(function (w) { return w.code; }).join(","), r[2].join(","));
 });
@@ -689,6 +690,11 @@ check("the message carries the dates", e1.message.indexOf("Check-in: Mon 2 Nov 2
 check("the message carries the room", e1.message.indexOf("Room: Garden room") > 0);
 check("the message carries the guests", e1.message.indexOf("Guests: 2 adults, 1 child (age 7)") > 0);
 check("the message carries the total", e1.message.indexOf("Total: \u20b910,584") > 0, e1.message);
+var e2 = B.enquiry(B.quote(gst({ checkin: "2026-12-18", checkout: "2026-12-22",
+  room: { name: "R", baseRate: 7000, includedGuests: 2, maxGuests: 4 },
+  seasons: [{ name: "Peak", from: "2026-12-20", to: "2027-01-05", upliftPct: 20 }] })), ctx);
+check("with two rates the message says which nights each is for",
+  e2.message.indexOf("GST 5% on 2 nights: \u20b9700\nGST 18% on 2 nights: \u20b93,024\nTotal: \u20b934,524") > 0, e2.message);
 check("the message carries the deposit", e1.message.indexOf("Deposit to confirm (30%)") > 0);
 check("the message carries the guest's name", e1.message.indexOf("Name: Ni\u00f1o") > 0);
 check("every message line is Label: value or blank",
@@ -908,7 +914,7 @@ check("page shows where it is", page.indexOf("Madikeri") > 0);
 check("page lists the rooms", page.indexOf("Garden room") > 0 && page.indexOf("Estate cottage") > 0);
 check("page drops a nameless room", page.indexOf("999") < 0);
 check("page lists the season", page.indexOf("Peak") > 0 && page.indexOf("+35%") > 0);
-check("page states the tax it was given", page.indexOf("before GST at 5% up to \u20b97,500 a night, 18% above that") > 0);
+check("page states the tax it was given", page.indexOf("before GST at 5% up to \u20b97,500 a night with any extra people, 18% above that") > 0);
 check("pesos have no two-rate line",
   B.pageData({ currency: "PHP", taxPct: 12, taxHighPct: 18, taxLimit: 7500 }).taxHighPct === 0);
 check("page states the deposit", page.indexOf("30%") > 0);
@@ -997,6 +1003,9 @@ closeGroup();
 group("stylesheet");
 
 if (ON_NODE) {
+  check("changing the currency clears the tax rate, so 5% GST never becomes 5% VAT",
+    /if \(moveDefaults && was !== currency\) \{ setVal\("p-tax-pct", ""\); \}/.test(
+      fs.readFileSync(path.join(__dirname, "..", "assets", "calc.js"), "utf8")));
   var cssOnDisk = fs.readFileSync(path.join(__dirname, "..", "assets", "page.css"), "utf8");
   check("assets/page.css is the generated page's stylesheet, byte for byte",
     cssOnDisk === B.PAGE_CSS,

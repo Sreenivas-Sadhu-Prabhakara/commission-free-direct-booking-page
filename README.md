@@ -119,7 +119,7 @@ Tax rules, checked on 22 December 2026:
 | GST on hotel rooms, India (national, not set by the state) | 5% without input credit when the room is charged at ₹7,500 a night or less, 18% above, from 22 September 2025. Before that 12% and 18% | [GST Council FAQ, Q71, September 2025](https://gstcouncil.gov.in/sites/default/files/2025-09/faq.pdf); [Notification 06/2026-CT(Rate), 27 October 2026](https://www.caalley.com/gst26/cgst-rate-notification-06.pdf) |
 | What decides the rate, India | The price charged for each room for each night, before GST, with extra-person charges, not the average of the stay | [Hospitality FAQ on the 2025 rates](https://taxguru.in/goods-and-service-tax/hospitality-sector-account-gst-2-0-practical-faqs.html) |
 | VAT on rooms, Philippines | 12% if VAT-registered or selling more than ₱3,000,000 a year (Tax Code s.108) | [RA 11976, 2024](https://lawphil.net/statutes/repacts/ra2024/ra_11976_2024.html) |
-| Percentage tax, Philippines | 3% otherwise, unless the owner chose the 8% income tax (s.116) | [RA 11534, 2021](https://lawphil.net/statutes/repacts/ra2021/ra_11534_2021.html) |
+| Percentage tax, Philippines (on the owner's receipts, so not a rate to add to the guest's bill) | 3% otherwise, unless the owner chose the 8% income tax (s.116) | [RA 11534, 2021](https://lawphil.net/statutes/repacts/ra2021/ra_11534_2021.html) |
 | Local business tax, Philippines | Set by each city or municipality; not in this tool | your local ordinance |
 
 **If you published a page built before 22 December 2026**, build it again. The

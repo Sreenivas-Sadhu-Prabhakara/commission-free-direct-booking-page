@@ -325,7 +325,10 @@
   /* ---------------- currency, colour, tax mode ---------------- */
 
   function applyCurrency(code, moveDefaults) {
+    var was = currency;
     currency = B.CURRENCIES[code] ? code : "INR";
+    /* a tax rate belongs to one country's law: 5% GST must not become 5% VAT */
+    if (moveDefaults && was !== currency) { setVal("p-tax-pct", ""); }
     var sym = B.CURRENCIES[currency].symbol;
     var marks = document.querySelectorAll(".pre.cur");
     for (var i = 0; i < marks.length; i++) { marks[i].textContent = sym; }
