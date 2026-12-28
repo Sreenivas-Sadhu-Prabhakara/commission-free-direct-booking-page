@@ -915,6 +915,15 @@ check("page lists the rooms", page.indexOf("Garden room") > 0 && page.indexOf("E
 check("page drops a nameless room", page.indexOf("999") < 0);
 check("page lists the season", page.indexOf("Peak") > 0 && page.indexOf("+35%") > 0);
 check("page states the tax it was given", page.indexOf("before GST at 5% up to \u20b97,500 a night with any extra people, 18% above that") > 0);
+/* The rebuild notice tells owners to look for this line, not a date: the old
+ * version stayed live after the rule changed, so a page's footer date proves nothing. */
+check("page carries the up-to-\u20b97,500 line the rebuild notice points to", page.indexOf("up to \u20b97,500 a night") > 0);
+if (ON_NODE) {
+  var noticeIn = [fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8"),
+    fs.readFileSync(path.join(__dirname, "..", "README.md"), "utf8")].join("\n");
+  check("rebuild notice goes by the page's GST line, not by a build date",
+    noticeIn.indexOf("7,500 line") > 0 && !/before 22 December 2026/.test(noticeIn));
+}
 check("pesos have no two-rate line",
   B.pageData({ currency: "PHP", taxPct: 12, taxHighPct: 18, taxLimit: 7500 }).taxHighPct === 0);
 check("page states the deposit", page.indexOf("30%") > 0);

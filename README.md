@@ -122,9 +122,11 @@ Tax rules, checked on 22 December 2026:
 | Percentage tax, Philippines (on the owner's receipts, so not a rate to add to the guest's bill) | 3% otherwise, unless the owner chose the 8% income tax (s.116) | [RA 11534, 2021](https://lawphil.net/statutes/repacts/ra2021/ra_11534_2021.html) |
 | Local business tax, Philippines | Set by each city or municipality; not in this tool | your local ordinance |
 
-**If you published a page built before 22 December 2026**, build it again. The
-old page applies one rate to every night, so it can be wrong for a room that
-crosses ₹7,500 a night. The tool cannot reach a page you have already uploaded.
+**If a page you published shows one GST rate with no "up to ₹7,500" line**, build
+it again. Pages from earlier versions apply one rate to every night, so they can
+be wrong for a room that crosses ₹7,500 a night. Go by that line, not by the date
+in the page's footer: the earlier version stayed online after the rule changed.
+The tool cannot reach a page you have already uploaded.
 
 ## How to run it
 
